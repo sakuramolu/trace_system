@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>TraceHub - 数据中台</title>
+    <link rel="stylesheet" href="./assets/styles.css?v=20260508-2" />
+    <style>
+      .dash-shell {
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 18px 16px;
+        position: relative;
+        min-height: calc(100vh - 60px); /* 减去顶部导航栏高度 */
+        display: flex;
+        flex-direction: column;
+      }
+
+      .dash-nav {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-left: auto;
+      }
+
+      .dash-nav a {
+        display: inline-flex;
+        align-items: center;
+        height: 32px;
+        padding: 0 14px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+        color: var(--btn-secondary-text);
+        background: var(--btn-secondary-bg);
+        border: 1px solid var(--btn-secondary-border);
+        transition: all var(--motion-fast);
+      }
+
+      .dash-nav a:hover {
+        transform: translateY(-1px);
+        border-color: var(--card-border-active);
+      }
+
+      .dash-nav a.active {
+        background: #e8f0ff;
+        color: #1f4ea5;
+        border-color: #95b8ff;
+      }
+
+      .kpi-row {
+        margin-top: 14px;
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 10px;
+      }
+
+      .kpi-card {
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        border-radius: var(--card-radius);
+        padding: 14px 16px;
+        box-shadow: var(--card-shadow);
+        transition: transform var(--motion-fast), border-color var(--motion-fast);
+        cursor: default;
+      }
+
+      .kpi-card:hover {
+        transform: translateY(-2px);
+        border-color: #b7cae0;
+      }
+
+      .kpi-card .kpi-label {
+        color: var(--text-muted);
+        font-size: 12px;
+        margin-bottom: 6px;
+      }
+
+      .kpi-card .kpi-value {
+        font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+        font-size: 26px;
+        font-weight: 700;
+        color: var(--text-primary);
+        line-height: 1.1;
+      }
+
+      .kpi-card .kpi-sub {
+        font-size: 11px;
+        color: var(--text-muted);
+        margin-top: 4px;
+      }
+
+      .kpi-card .kpi-sub .up { color: #16a34a; }
+      .kpi-card .kpi-sub .down { color: #dc2626; }
+
+      .dash-grid {
+        margin-top: 14px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        align-content: start;
+      }
+
+      .dash-grid.three-col {
+        grid-template-columns: 1fr 1fr 1fr;
+      }
+
+      .chart-panel {
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        border-radius: var(--card-radius);
+        box-shadow: var(--card-shadow);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        min-height: 200px;
+        max-height: 280px;
+      }
+
+      .chart-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 11px 14px;
+        background: linear-gradient(180deg, #fbfdff 0%, #f7faff 100%);
+        border-bottom: 1px solid #e6edf6;
+        flex-shrink: 0;
+      }
+
+      .chart-head h3 {
+        margin: 0;
+        font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+        font-size: 14px;
+        letter-spacing: 0.1px;
+      }
+
+      .chart-head .chart-actions {
+        display: flex;
+        gap: 6px;
+      }
+
+      .chart-head .chart-actions button {
+        height: 28px;
+        padding: 0 10px;
+        font-size: 11px;
+        font-weight: 600;
+        border-radius: 8px;
+      }
+
+      .chart-body {
+        padding: 14px;
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+      }
+
+      .chart-canvas {
+        width: 100%;
+        height: 100%;
+        min-height: 220px;
+        position: relative;
+      }
+
+      .bar-chart {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .bar-row {
+        display: grid;
+        grid-template-columns: 120px 1fr 60px;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .bar-label {
+        font-size: 12px;
+        color: var(--text-secondary);
+        text-align: right;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .bar-track {
+        height: 24px;
+        background: #f0f4fa;
+        border-radius: 6px;
+        overflow: hidden;
+        position: relative;
+      }
+
+      .bar-fill {
+        height: 100%;
+        border-radius: 6px;
+        transition: width 0.6s cubic-bezier(0.2, 0.7, 0, 1);
+        min-width: 2px;
+      }
+
+      .bar-count {
+        font-family: "Space Grotesk", sans-serif;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      .pie-chart {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+      }
+
+      .pie-svg-wrap {
+        width: 180px;
+        height: 180px;
+        flex-shrink: 0;
+      }
+
+      .pie-legend {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        flex: 1;
+      }
+
+      .pie-legend-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+      }
+
+      .pie-legend-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        flex-shrink: 0;
+      }
+
+      .pie-legend-label {
+        color: var(--text-secondary);
+        flex: 1;
+      }
+
+      .pie-legend-val {
+        font-family: "Space Grotesk", sans-serif;
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      .timeline-chart {
+        width: 100%;
+      }
+
+      .tl-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 0;
+        font-size: 12px;
+      }
+
+      .tl-hour {
+        width: 36px;
+        text-align: right;
+        color: var(--text-muted);
+        font-family: "Space Grotesk", sans-serif;
+        flex-shrink: 0;
+      }
+
+      .tl-track {
+        flex: 1;
+        height: 18px;
+        background: #f0f4fa;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+
+      .tl-fill {
+        height: 100%;
+        border-radius: 4px;
+        background: linear-gradient(90deg, #3b82f6, #60a5fa);
+        transition: width 0.5s ease;
+      }
+
+      .tl-count {
+        width: 32px;
+        text-align: right;
+        font-family: "Space Grotesk", sans-serif;
+        font-weight: 600;
+        color: var(--text-primary);
+        flex-shrink: 0;
+      }
+
+      .tag {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 600;
+      }
+
+      .tag-info { background: #dbeafe; color: #1d4ed8; }
+      .tag-warn { background: #fef3c7; color: #92400e; }
+      .tag-error { background: #fee2e2; color: #991b1b; }
+      .tag-success { background: #d1fae5; color: #065f46; }
+
+      .detail-field-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      .detail-field {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .detail-field .df-label {
+        font-size: 11px;
+        color: var(--text-muted);
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+
+      .detail-field .df-value {
+        font-size: 13px;
+        color: var(--text-primary);
+        word-break: break-all;
+      }
+
+      .node-list {
+        margin-top: 16px;
+      }
+
+      .node-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 12px;
+        border: 1px solid #e6edf6;
+        border-radius: 10px;
+        margin-bottom: 6px;
+        transition: background var(--motion-fast);
+      }
+
+      .node-item:hover {
+        background: #f7f9fc;
+      }
+
+      .node-status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        flex-shrink: 0;
+      }
+
+      .node-status-dot.succeeded { background: #22c55e; }
+      .node-status-dot.failed { background: #ef4444; }
+      .node-status-dot.running { background: #3b82f6; animation: pulse 1.5s infinite; }
+
+      @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.4; }
+      }
+
+      .node-name {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      .node-time {
+        margin-left: auto;
+        font-size: 11px;
+        color: var(--text-muted);
+        font-family: "Space Grotesk", sans-serif;
+      }
+
+      .close-btn {
+        position: absolute;
+        top: 16px;
+        right: 16px;
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        border: 1px solid var(--card-border);
+        background: var(--card-bg);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        color: var(--text-muted);
+      }
+
+      .close-btn:hover {
+        background: #fee2e2;
+        border-color: #fca5a5;
+        color: #991b1b;
+      }
+
+      .empty-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 40px;
+        color: var(--text-muted);
+        font-size: 13px;
+      }
+
+      .empty-state svg {
+        width: 48px;
+        height: 48px;
+        margin-bottom: 12px;
+        opacity: 0.4;
+      }
+
+      .refresh-btn {
+        height: 28px !important;
+        padding: 0 12px !important;
+        font-size: 11px !important;
+      }
+
+      .time-filter {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+
+      .time-filter select,
+      .time-filter input {
+        height: 28px;
+        font-size: 12px;
+        border-radius: 8px;
+      }
+
+      .color-palette-1 { background: #3b82f6; }
+      .color-palette-2 { background: #8b5cf6; }
+      .color-palette-3 { background: #ec4899; }
+      .color-palette-4 { background: #f59e0b; }
+      .color-palette-5 { background: #10b981; }
+      .color-palette-6 { background: #6366f1; }
+      .color-palette-7 { background: #14b8a6; }
+      .color-palette-8 { background: #f43f5e; }
+    </style>
+  </head>
+  <body>
+    <div id="pageLoading" class="page-loading" aria-hidden="true"></div>
+    <div id="toastHost" class="toast-host" aria-live="polite"></div>
+    <div class="bg"></div>
+
+    <div class="dash-shell">
+      <header class="topbar">
+        <div>
+          <h1>TraceHub 数据中台</h1>
+          <p>日志数据分析与可视化</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <div class="time-filter">
+            <select id="periodRange">
+              <option value="day">按日</option>
+              <option value="week">按周(7天)</option>
+              <option value="month">按月</option>
+            </select>
+            <select id="timeRange">
+              <option value="1h" style="display:none;">最近1小时</option>
+              <option value="6h" style="display:none;">最近6小时</option>
+              <option value="24h" selected>最近24小时</option>
+              <option value="7d">最近7天</option>
+              <option value="30d">最近30天</option>
+              <option value="all" style="display:none;">全部</option>
+            </select>
+          </div>
+          <button class="refresh-btn" id="refreshBtn">刷新数据</button>
+          <div class="dash-nav">
+            <a href="./index.html">日志列表</a>
+            <a href="./analysis.html">客诉分析</a>
+            <a href="#" class="active">数据中台</a>
+          </div>
+          <div class="keybox">
+            <input id="apiKey" type="password" placeholder="X-API-Key" />
+            <button id="saveKey">保存</button>
+          </div>
+        </div>
+      </header>
+
+      <section class="kpi-row" id="kpiRow">
+        <div class="kpi-card">
+          <div class="kpi-label">总会话数</div>
+          <div class="kpi-value" id="kpiSessions">-</div>
+          <div class="kpi-sub" id="kpiSessionsSub"></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">总日志数</div>
+          <div class="kpi-value" id="kpiEvents">-</div>
+          <div class="kpi-sub" id="kpiEventsSub"></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">游戏数</div>
+          <div class="kpi-value" id="kpiApps">-</div>
+          <div class="kpi-sub" id="kpiAppsSub"></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">错误率</div>
+          <div class="kpi-value" id="kpiErrorRate">-</div>
+          <div class="kpi-sub" id="kpiErrorRateSub"></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">AI建议通过率</div>
+          <div class="kpi-value" id="kpiAiPassRate">-</div>
+          <div class="kpi-sub" id="kpiAiPassRateSub"></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">最新日志</div>
+          <div class="kpi-value" id="kpiNewest" style="font-size:16px;">-</div>
+          <div class="kpi-sub" id="kpiNewestSub"></div>
+        </div>
+      </section>
+
+      <section class="dash-grid">
+        <div class="chart-panel">
+          <div class="chart-head">
+            <h3>游戏分布</h3>
+            <div class="chart-actions">
+              <button onclick="toggleChartType('appChart','bar')">柱状</button>
+              <button onclick="toggleChartType('appChart','pie')">饼图</button>
+            </div>
+          </div>
+          <div class="chart-body">
+            <div class="chart-canvas" id="appChart"></div>
+          </div>
+        </div>
+
+        <div class="chart-panel">
+          <div class="chart-head">
+            <h3>AI建议通过率</h3>
+            <div class="chart-actions">
+              <button onclick="toggleChartType('aiPassChart','bar')">柱状</button>
+              <button onclick="toggleChartType('aiPassChart','pie')">饼图</button>
+            </div>
+          </div>
+          <div class="chart-body">
+            <div class="chart-canvas" id="aiPassChart"></div>
+          </div>
+        </div>
+
+        <div class="chart-panel">
+          <div class="chart-head">
+            <h3 id="timelineTitle">24小时日志趋势</h3>
+          </div>
+          <div class="chart-body">
+            <div class="chart-canvas" id="timelineChart"></div>
+          </div>
+        </div>
+
+      </section>
+    </div>
+
+    <script src="./assets/dashboard.js?v=20260518-5"></script>
+  </body>
+</html>

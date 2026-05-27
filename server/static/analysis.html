@@ -1,0 +1,2001 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>TraceHub - 客诉分析</title>
+    <link rel="stylesheet" href="./assets/styles.css?v=20260508-2" />
+    <style>
+      .dash-nav {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .dash-nav a {
+        display: inline-flex;
+        align-items: center;
+        height: 32px;
+        padding: 0 14px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+        color: var(--btn-secondary-text);
+        background: var(--btn-secondary-bg);
+        border: 1px solid var(--btn-secondary-border);
+        transition: all var(--motion-fast);
+      }
+      .dash-nav a:hover {
+        transform: translateY(-1px);
+        border-color: var(--card-border-active);
+      }
+      .dash-nav a.active {
+        background: #e8f0ff;
+        color: #1f4ea5;
+        border-color: #95b8ff;
+      }
+
+      .analysis-shell {
+        max-width: 1380px;
+        margin: 0 auto;
+        padding: 18px 16px;
+        position: relative;
+        height: calc(100vh - 60px); /* 减去顶部导航栏高度 */
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .filter-bar {
+        margin-top: 14px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+
+      .filter-bar input,
+      .filter-bar select {
+        height: 34px;
+        font-size: 13px;
+        border-radius: 10px;
+      }
+
+      .filter-bar input {
+        width: 220px;
+      }
+
+      /* ========== 表格组件样式 ========== */
+      .event-table-wrap {
+        margin-top: 14px;
+        flex: 1;
+        min-height: 0;
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        border-radius: var(--card-radius);
+        box-shadow: var(--card-shadow);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .event-table-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 14px 20px;
+        background: linear-gradient(180deg, #fbfdff 0%, #f7faff 100%);
+        border-bottom: 1px solid #e6edf6;
+        flex-shrink: 0;
+      }
+
+      .event-table-head h2 {
+        margin: 0;
+        font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+        font-size: 15px;
+        letter-spacing: 0.1px;
+        font-weight: 600;
+      }
+
+      .event-table-head .total-badge {
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-left: 10px;
+        background: #e8f0ff;
+        padding: 3px 10px;
+        border-radius: 12px;
+        font-weight: 500;
+      }
+
+      .table-scroll {
+        flex: 1;
+        overflow: auto;
+        padding: 0;
+      }
+
+      /* 现代表格组件 */
+      .data-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 13px;
+      }
+
+      .data-table thead {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+      }
+
+      .data-table th {
+        text-align: left;
+        padding: 14px 16px;
+        background: #f8fafc;
+        color: var(--text-secondary);
+        font-weight: 600;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        border-bottom: 2px solid #e2e8f0;
+        white-space: nowrap;
+        user-select: none;
+      }
+
+      .data-table th:first-child {
+        padding-left: 24px;
+        border-top-left-radius: 0;
+      }
+
+      .data-table th:last-child {
+        padding-right: 24px;
+        border-top-right-radius: 0;
+      }
+
+      /* 表格行 - 卡片式设计 */
+      .data-table tbody tr {
+        cursor: pointer;
+        transition: all 0.2s ease;
+        background: var(--card-bg);
+      }
+
+      .data-table tbody tr:hover {
+        background: #f1f5f9;
+        transform: translateY(-1px);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+      }
+
+      .data-table tbody tr.selected {
+        background: linear-gradient(90deg, #eff6ff 0%, #f0f9ff 100%);
+        border-left: 3px solid #3b82f6;
+      }
+
+      .data-table tbody tr.selected td:first-child {
+        padding-left: 21px; /* 补偿边框宽度 */
+      }
+
+      .data-table td {
+        padding: 16px;
+        border-bottom: 1px solid #f1f5f9;
+        color: var(--text-secondary);
+        vertical-align: middle;
+      }
+
+      .data-table td:first-child {
+        padding-left: 24px;
+      }
+
+      .data-table td:last-child {
+        padding-right: 24px;
+      }
+
+      /* 行号组件 */
+      .row-number {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        background: #f1f5f9;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-muted);
+        font-family: "Space Grotesk", monospace;
+      }
+
+      tr:hover .row-number {
+        background: #e2e8f0;
+        color: var(--text-secondary);
+      }
+
+      tr.selected .row-number {
+        background: #3b82f6;
+        color: white;
+      }
+
+      /* 事件ID组件 */
+      .event-id-cell {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .event-id-icon {
+        width: 32px;
+        height: 32px;
+        background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        flex-shrink: 0;
+      }
+
+      .event-id-text {
+        font-family: "Space Grotesk", "IBM Plex Sans", monospace;
+        font-weight: 600;
+        color: var(--text-primary);
+        font-size: 13px;
+        max-width: 280px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      tr.selected .event-id-icon {
+        background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+        color: white;
+      }
+
+      /* 时间组件 */
+      .time-cell {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .time-main {
+        font-family: "Space Grotesk", "IBM Plex Sans", monospace;
+        font-size: 13px;
+        color: var(--text-primary);
+        font-weight: 500;
+      }
+
+      .time-sub {
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+
+      /* 应用标签组件 */
+      .app-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 14px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 600;
+        background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+        color: #1e40af;
+        border: 1px solid #93c5fd;
+      }
+
+      .app-badge::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        background: currentColor;
+        border-radius: 50%;
+        opacity: 0.6;
+      }
+
+      /* 应用标签列表容器 */
+      .app-badge-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+      }
+
+      .app-badge-list .app-badge {
+        padding: 4px 10px;
+        font-size: 11px;
+        border-radius: 12px;
+      }
+
+      .app-badge-list .app-badge::before {
+        width: 5px;
+        height: 5px;
+      }
+
+      /* 空状态 */
+      .empty-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 80px 20px;
+        color: var(--text-muted);
+      }
+
+      .empty-state-icon {
+        width: 64px;
+        height: 64px;
+        background: #f1f5f9;
+        border-radius: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 16px;
+        font-size: 28px;
+      }
+
+      .empty-state-text {
+        font-size: 14px;
+        color: var(--text-muted);
+      }
+
+      /* ========== 分页组件样式 ========== */
+      .pager-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 20px;
+        border-top: 1px solid #e2e8f0;
+        background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+        flex-shrink: 0;
+      }
+
+      .pager-info {
+        font-size: 13px;
+        color: var(--text-secondary);
+        font-weight: 500;
+      }
+
+      .pager-controls {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+
+      /* 分页按钮基础样式 */
+      .pager-controls button {
+        min-width: 36px;
+        height: 36px;
+        padding: 0 12px;
+        font-size: 13px;
+        font-weight: 500;
+        border-radius: 8px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #475569;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .pager-controls button:hover:not(:disabled) {
+        border-color: #3b82f6;
+        background: #eff6ff;
+        color: #3b82f6;
+        transform: translateY(-1px);
+        box-shadow: 0 2px 4px rgba(59, 130, 246, 0.15);
+      }
+
+      .pager-controls button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        background: #f1f5f9;
+        border-color: #e2e8f0;
+        color: #94a3b8;
+      }
+
+      /* 当前页码高亮 */
+      .pager-controls button.active {
+        background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+        color: #ffffff;
+        border-color: #3b82f6;
+        font-weight: 600;
+        box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3);
+      }
+
+      .pager-controls button.active:hover {
+        background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+        transform: translateY(-1px);
+      }
+
+      /* 省略号样式 */
+      .pager-controls button:disabled:not(.nav-btn) {
+        background: transparent;
+        border: none;
+        color: #94a3b8;
+        min-width: 24px;
+        padding: 0;
+      }
+
+      /* 导航按钮样式（首页/末页/上一页/下一页） */
+      .pager-controls .nav-btn {
+        padding: 0 14px;
+        font-weight: 500;
+      }
+
+      /* 页码跳转区域 */
+      .pager-controls .page-jump {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-left: 12px;
+        padding-left: 12px;
+        border-left: 1px solid #e2e8f0;
+        font-size: 13px;
+        color: #64748b;
+      }
+
+      .pager-controls .page-jump input {
+        width: 52px;
+        height: 34px;
+        text-align: center;
+        font-size: 13px;
+        border-radius: 8px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #475569;
+        font-weight: 500;
+        transition: all 0.2s ease;
+      }
+
+      .pager-controls .page-jump input:focus {
+        outline: none;
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+      }
+
+      .pager-controls .page-jump input:hover {
+        border-color: #cbd5e1;
+      }
+
+      .detail-overlay {
+        position: fixed;
+        inset: 0;
+        background: var(--overlay-bg);
+        z-index: 50;
+        display: none;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .detail-overlay.show {
+        display: flex;
+      }
+
+      .detail-modal {
+        background: var(--card-bg);
+        border-radius: 16px;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+        width: min(800px, 90vw);
+        max-height: 80vh;
+        overflow: auto;
+        padding: 24px;
+        position: relative;
+      }
+
+      .detail-modal h3 {
+        margin: 0 0 16px;
+        font-family: "Space Grotesk", sans-serif;
+        font-size: 18px;
+      }
+
+      .detail-close {
+        position: absolute;
+        top: 16px;
+        right: 16px;
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        border: 1px solid var(--card-border);
+        background: var(--card-bg);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        color: var(--text-muted);
+      }
+
+      .detail-close:hover {
+        background: #fee2e2;
+        border-color: #fca5a5;
+        color: #991b1b;
+      }
+
+      .spinner {
+        width: 24px;
+        height: 24px;
+        border: 3px solid #e5e7eb;
+        border-top-color: #3b82f6;
+        border-radius: 50%;
+        margin: 0 auto;
+        animation: spin 0.6s linear infinite;
+      }
+
+      @keyframes spin {
+        to { transform: rotate(360deg); }
+      }
+
+      .detail-field-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-bottom: 20px;
+      }
+
+      .detail-field {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .detail-field .df-label {
+        font-size: 11px;
+        color: var(--text-muted);
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+
+      .detail-field .df-value {
+        font-size: 13px;
+        color: var(--text-primary);
+        word-break: break-all;
+      }
+
+      .stage-list {
+        margin-top: 12px;
+      }
+
+      .stage-list h4 {
+        margin: 0 0 10px;
+        font-size: 13px;
+        color: var(--text-secondary);
+      }
+
+      .stage-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 10px 12px;
+        border: 1px solid #e6edf6;
+        border-radius: 10px;
+        margin-bottom: 6px;
+        transition: background var(--motion-fast);
+      }
+
+      .stage-item:hover {
+        background: #f7f9fc;
+      }
+
+      .stage-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #3b82f6;
+        flex-shrink: 0;
+        margin-top: 5px;
+      }
+
+      .stage-name {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      .stage-msg {
+        font-size: 12px;
+        color: var(--text-secondary);
+        margin-top: 2px;
+        word-break: break-all;
+        white-space: pre-wrap;
+        max-height: 80px;
+        overflow: auto;
+      }
+
+      .stage-time {
+        margin-left: auto;
+        font-size: 11px;
+        color: var(--text-muted);
+        font-family: "Space Grotesk", sans-serif;
+        flex-shrink: 0;
+      }
+
+      .empty-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 60px 20px;
+        color: var(--text-muted);
+        font-size: 13px;
+      }
+
+      .reason-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 10px;
+        border-radius: 10px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        border: 1px solid #c4b5fd;
+        background: linear-gradient(135deg, #f3e8ff 0%, #ede9fe 100%);
+        color: #6d28d9;
+        transition: all 0.2s ease;
+      }
+      .reason-btn:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 2px 6px rgba(109, 40, 217, 0.2);
+        border-color: #a78bfa;
+      }
+      .reason-btn::after {
+        content: "↗";
+        font-size: 10px;
+        opacity: 0.5;
+      }
+
+      .view-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 4px 12px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        border: 1px solid #3b82f6;
+        background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+        color: #fff;
+        transition: all 0.2s ease;
+      }
+      .view-btn:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 2px 6px rgba(59, 130, 246, 0.3);
+        border-color: #2563eb;
+      }
+
+      .reason-popup-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.3);
+        z-index: 60;
+        display: none;
+        align-items: center;
+        justify-content: center;
+      }
+      .reason-popup-overlay.show {
+        display: flex;
+      }
+      .reason-popup {
+        background: var(--card-bg);
+        border-radius: 14px;
+        box-shadow: 0 20px 50px rgba(0,0,0,0.18);
+        width: min(520px, 90vw);
+        max-height: 70vh;
+        overflow: auto;
+        padding: 22px;
+      }
+      .reason-popup h4 {
+        margin: 0 0 12px;
+        font-size: 14px;
+        color: var(--text-primary);
+      }
+      .reason-popup pre {
+        margin: 0;
+        padding: 14px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        font-size: 13px;
+        line-height: 1.7;
+        white-space: pre-wrap;
+        word-break: break-all;
+        color: var(--text-primary);
+      }
+      .reason-popup-close {
+        float: right;
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+        border: 1px solid #e2e8f0;
+        background: #fff;
+        cursor: pointer;
+        font-size: 14px;
+        color: #94a3b8;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .reason-popup-close:hover {
+        background: #fee2e2;
+        border-color: #fca5a5;
+        color: #991b1b;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="pageLoading" class="page-loading" aria-hidden="true"></div>
+    <div id="toastHost" class="toast-host" aria-live="polite"></div>
+    <div class="bg"></div>
+
+    <div class="analysis-shell">
+      <header class="topbar">
+        <div>
+          <h1>TraceHub 客诉分析</h1>
+          <p>事件聚合与日志追踪</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <div class="dash-nav">
+            <a href="./index.html">日志列表</a>
+            <a href="./analysis.html" class="active">客诉分析</a>
+            <a href="./dashboard.html">数据中台</a>
+          </div>
+          <div class="keybox">
+            <input id="apiKey" type="password" placeholder="X-API-Key" />
+            <button id="saveKey">保存</button>
+          </div>
+        </div>
+      </header>
+
+      <section class="filter-bar">
+        <input id="filterId" placeholder="事件ID" />
+        <input id="filterApp" placeholder="应用编号" />
+        <input id="filterStart" type="datetime-local" />
+        <input id="filterEnd" type="datetime-local" />
+        <select id="filterCsReason" style="padding:0 8px;border:1px solid var(--input-border);border-radius:var(--radius-sm);background:var(--input-bg);color:var(--text-primary);font-size:13px;height:38px;min-width:160px;">
+          <option value="">客服修改原因 - 全部</option>
+          <option value="AI回答不相关">AI回答不相关</option>
+          <option value="AI回答正常">AI回答正常</option>
+          <option value="补充说明">补充说明</option>
+        </select>
+        <button id="searchBtn">查询</button>
+        <button id="resetBtn" style="background:var(--btn-secondary-bg);border:1px solid var(--btn-secondary-border);color:var(--btn-secondary-text);">重置</button>
+        <button id="exportBtn" style="background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;border:none;">📥 导出报告</button>
+      </section>
+
+      <!-- 表格组件 -->
+      <div class="event-table-wrap">
+        <div class="event-table-head">
+          <div style="display:flex;align-items:center;">
+            <h2>📋 事件列表</h2>
+            <span class="total-badge" id="totalBadge"></span>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table" id="dataTable">
+            <thead>
+              <tr>
+                <th style="width:80px;">序号</th>
+                <th>事件ID</th>
+                <th style="width:200px;">最新时间</th>
+                <th style="width:150px;">应用编号</th>
+                <th style="width:110px;">发送状态</th>
+                <th style="width:150px;">客服修改原因</th>
+                <th style="width:140px;">审核意见</th>
+                <th style="width:100px;">知识库score</th>
+                <th style="width:70px;">术语</th>
+                <th style="width:80px;">操作</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+        <div class="pager-bar">
+          <div class="pager-info" id="pagerInfo">-</div>
+          <div class="pager-controls" id="pagerControls"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="detail-overlay" id="detailOverlay">
+      <div class="detail-modal">
+        <button class="detail-close" onclick="closeDetail()">&times;</button>
+        <div id="detailContent"></div>
+      </div>
+    </div>
+
+    <!-- 对比弹框（置于最上层） -->
+    <div class="detail-overlay" id="compareModal" style="z-index:1100;">
+      <div class="detail-modal" style="max-width:95vw;width:1400px;height:85vh;">
+        <button class="detail-close" onclick="window.__closeCompareModal()">&times;</button>
+        <h3 style="margin:0 0 16px 0;padding-bottom:12px;border-bottom:2px solid #e2e8f0;color:#166534;">🔍 235-241 对比查看</h3>
+        <div id="compareModalContent" style="height:calc(85vh - 80px);overflow:auto;"></div>
+      </div>
+    </div>
+
+    <div class="reason-popup-overlay" id="reasonPopupOverlay" onclick="return window.closeReasonPopup && window.closeReasonPopup()">
+      <div class="reason-popup" onclick="event.stopPropagation()">
+        <button class="reason-popup-close" onclick="return window.closeReasonPopup && window.closeReasonPopup()">&times;</button>
+        <h4>客服修改原因详情</h4>
+        <pre id="reasonPopupContent"></pre>
+      </div>
+    </div>
+
+    <script>
+    (function() {
+      function byId(id) { return document.getElementById(id); }
+
+      function escHtml(s) {
+        const d = document.createElement("div");
+        d.textContent = String(s || "");
+        return d.innerHTML;
+      }
+
+      function fmtTs(ms) {
+        if (!ms) return "-";
+        const d = new Date(Number(ms));
+        if (isNaN(d.getTime())) return "-";
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      function toast(msg, type) {
+        const host = byId("toastHost");
+        const el = document.createElement("div");
+        el.className = "toast" + (type ? " toast-" + type : "");
+        el.textContent = msg;
+        host.appendChild(el);
+        setTimeout(() => el.remove(), 3500);
+      }
+
+      const PAGE_SIZE = 10; // 每页10条
+
+      // 应用编号映射表
+      const APP_MAP = {
+        "10": "欧美-蜗牛",
+        "20": "日本-蜗牛",
+        "21": "欧美-最强蜗牛",
+        "30": "港澳台-最强蜗牛",
+        "31": "越南-小樱",
+        "32": "港澳台-小樱",
+        "33": "东南亚-仙剑(英文)",
+        "34": "东南亚-仙剑(简体中文)",
+        "35": "东南亚-仙剑(泰语)",
+        "36": "越南-最强蜗牛",
+        "38": "东南亚-最强蜗牛",
+        "42": "日本-肥鹅",
+        "51": "日本-小樱",
+        "200": "泰国-仙剑",
+        "201": "欧美-仙剑",
+        "202": "印尼-最强蜗牛",
+        "203": "越南-最强蜗牛",
+        "204": "泰国-最强蜗牛",
+        "205": "欧美-仙剑",
+        "206": "中国台湾-小樱",
+        "207": "东南亚(英文)-最强蜗牛",
+        "208": "东南亚(中文)-最强蜗牛",
+        "209": "中国台湾-最强蜗牛",
+        "210": "中国大陆-仙剑",
+        "211": "越南-小樱"
+      };
+
+      // 应用编号颜色映射表（用于区分不同应用）
+      const APP_COLOR_MAP = {
+        "10": { bg: "#e0f2fe", text: "#0369a1", border: "#7dd3fc" }, // 蓝色系
+        "20": { bg: "#fce7f3", text: "#be185d", border: "#f9a8d4" }, // 粉色系
+        "21": { bg: "#dbeafe", text: "#1d4ed8", border: "#93c5fd" }, // 深蓝
+        "30": { bg: "#dcfce7", text: "#15803d", border: "#86efac" }, // 绿色
+        "31": { bg: "#fef3c7", text: "#b45309", border: "#fcd34d" }, // 黄色
+        "32": { bg: "#f3e8ff", text: "#7c3aed", border: "#c4b5fd" }, // 紫色
+        "33": { bg: "#ffe4e6", text: "#e11d48", border: "#fda4af" }, // 玫瑰红
+        "34": { bg: "#ccfbf1", text: "#0f766e", border: "#5eead4" }, // 青色
+        "35": { bg: "#ffedd5", text: "#c2410c", border: "#fdba74" }, // 橙色
+        "36": { bg: "#e0e7ff", text: "#4338ca", border: "#a5b4fc" }, // 靛蓝
+        "38": { bg: "#d1fae5", text: "#047857", border: "#6ee7b7" }, // 翠绿
+        "42": { bg: "#fef9c3", text: "#a16207", border: "#fde047" }, // 金黄
+        "51": { bg: "#fce7f3", text: "#9d174d", border: "#f472b6" }, // 桃红
+        "200": { bg: "#e0f2fe", text: "#0284c7", border: "#7dd3fc" }, // 天蓝
+        "201": { bg: "#ede9fe", text: "#6d28d9", border: "#c4b5fd" }, // 紫罗兰
+        "202": { bg: "#d1fae5", text: "#059669", border: "#6ee7b7" }, // 碧绿
+        "203": { bg: "#fee2e2", text: "#b91c1c", border: "#fca5a5" }, // 红色
+        "204": { bg: "#ffedd5", text: "#ea580c", border: "#fdba74" }, // 深橙
+        "205": { bg: "#e0e7ff", text: "#4f46e5", border: "#a5b4fc" }, // 蓝紫
+        "206": { bg: "#fae8ff", text: "#a21caf", border: "#e879f9" }, // 洋红
+        "207": { bg: "#ecfeff", text: "#0891b2", border: "#67e8f9" }, // 青蓝
+        "208": { bg: "#f0fdf4", text: "#16a34a", border: "#86efac" }, // 草绿
+        "209": { bg: "#fff7ed", text: "#c2410c", border: "#fdba74" }, // 橘黄
+        "210": { bg: "#eff6ff", text: "#2563eb", border: "#93c5fd" }, // 宝蓝
+        "211": { bg: "#fdf4ff", text: "#c026d3", border: "#e879f9" }  // 品红
+      };
+
+      const EVENT_STAGE_MAP = {
+        "030": { stage: "入站消息流", label: "开始入站持久化", source: "ingress" },
+        "200": { stage: "入站消息流", label: "入站消息", source: "ingress" },
+        "300": { stage: "入站消息流", label: "消息持久化完成", source: "ingress" },
+        "064": { stage: "入站消息流", label: "出站发送任务", source: "ingress/worker" },
+        "310": { stage: "出站发送(worker)", label: "审核发送", source: "worker/admin" },
+        "410": { stage: "翻译任务(worker)", label: "翻译任务执行", source: "worker" },
+        "419": { stage: "翻译任务(worker)", label: "翻译任务执行失败", source: "worker" },
+        "422": { stage: "翻译任务(worker)", label: "翻译任务跳过", source: "worker" },
+        "510": { stage: "附件上传(admin)", label: "附件上传请求", source: "admin" },
+        "511": { stage: "附件上传(admin)", label: "附件上传被权限拒绝", source: "admin" },
+        "512": { stage: "附件上传(admin)", label: "附件上传成功", source: "admin" },
+        "519": { stage: "附件上传(admin)", label: "附件上传失败", source: "admin" },
+        "225": { stage: "客服提交审核流(admin)", label: "非Gmail AI建议生成", source: "admin" },
+        "230": { stage: "客服提交审核流(admin)", label: "会话审核动作请求", source: "admin" },
+        "231": { stage: "客服提交审核流(admin)", label: "客服修改AI建议后提交", source: "admin" },
+        "232": { stage: "客服提交审核流(admin)", label: "AI打回原因分析", source: "admin" },
+        "234": { stage: "客服提交审核流(admin)", label: "客服提交成功", source: "admin" },
+        "235": { stage: "客服提交审核流(admin)", label: "客服审核AI建议详情", source: "admin" },
+        "239": { stage: "客服提交审核流(admin)", label: "客服打回建议失败", source: "admin" },
+        "240": { stage: "操作事件(admin)", label: "审核处理开始", source: "admin" },
+        "241": { stage: "操作事件(admin)", label: "审核最终提交详情", source: "admin" },
+        "242": { stage: "操作事件(admin)", label: "审核处理完成", source: "admin" },
+        "247": { stage: "操作事件(admin)", label: "审核动作失败", source: "admin" },
+        "248": { stage: "操作事件(admin)", label: "审核动作被拒绝(当前状态)", source: "admin" },
+        "249": { stage: "操作事件(admin)", label: "审核动作被拒绝(角色不足)", source: "admin" },
+        "255": { stage: "审核流(admin)", label: "审核打回处理开始", source: "admin" },
+        "256": { stage: "审核流(admin)", label: "审核打回处理完成/运营审核打回完成", source: "admin" },
+        "257": { stage: "审核流(admin)", label: "审核无效处理开始", source: "admin" },
+        "258": { stage: "审核流(admin)", label: "审核无效处理完成", source: "admin" },
+        "259": { stage: "审核流(admin)", label: "驳回内容来源溯源", source: "admin" },
+        "251": { stage: "前端提交事件(admin)", label: "客服提交审核", source: "admin" },
+        "252": { stage: "前端提交事件(admin)", label: "客服直接发送", source: "admin" },
+        "253": { stage: "前端提交事件(admin)", label: "运营审核通过(待发送)", source: "admin" },
+        "254": { stage: "前端提交事件(admin)", label: "运营提交审核结果", source: "admin" },
+        "103": { stage: "Dify翻译(admin)", label: "Dify关键词识别", source: "admin" },
+        "105": { stage: "Dify翻译(admin)", label: "Dify翻译/工作流", source: "admin" },
+      };
+
+      const REJECTION_REASON_MAP = {
+        "0-1": "回答正常",
+        "3-1": "回复内容不当",
+        "3-2": "问题处理不当",
+        "9-1": "补充说明",
+        "1-1": "AI回答正常（QA库）",
+        "1-2": "AI回答轻微修改（QA库）",
+        "1-3": "AI回答不相关（QA库）",
+        "2-1": "游戏名词错误(术语库)",
+      };
+
+      const CS_REVIEW_EVENTS = new Set(["225", "230", "231", "232", "234", "235", "239"]);
+
+      function parseKvMessage(msg) {
+        if (!msg) return {};
+        try {
+          const j = JSON.parse(msg);
+          if (j && typeof j === "object") {
+            if (j.message) { return parseKvString(j.message); }
+            return j;
+          }
+        } catch (e) { /* not JSON */ }
+        return parseKvString(msg);
+      }
+
+      function parseKvString(text) {
+        const result = {};
+        const str = String(text || "");
+        const parenMatch = str.match(/\(([^()]*)\)$/);
+        if (parenMatch) { return parseKvString(parenMatch[1]); }
+        const parts = str.split(",");
+        for (const p of parts) {
+          const eq = p.indexOf("=");
+          if (eq > 0) result[p.slice(0, eq).trim()] = p.slice(eq + 1).trim();
+        }
+        return result;
+      }
+
+      const AUDIT_FLOW_EVENTS = new Set(["255", "256", "257", "258", "259"]);
+      const FRONTEND_SUBMIT_EVENTS = new Set(["251", "252", "253", "254"]);
+
+      function extractReason(kv, preferredKeys) {
+        for (const k of preferredKeys) {
+          const v = kv[k];
+          if (v && v !== "-") return v;
+        }
+        return "";
+      }
+
+      function getRejectionInfo(events) {
+        for (const pass of [CS_REVIEW_EVENTS, FRONTEND_SUBMIT_EVENTS]) {
+          for (const ev of (events || [])) {
+            const num = eventNameNum(ev.name);
+            if (!pass.has(num)) continue;
+            const kv = parseKvMessage(ev.message);
+            const reason = extractReason(kv, ["原因小类", "原因", "打回原因"]);
+            if (!reason) continue;
+            const label = REJECTION_REASON_MAP[reason] || reason;
+            return { reason: reason, label: label, message: ev.message || "" };
+          }
+        }
+        return null;
+      }
+
+      function getReviewerOpinion(events) {
+        for (const pass of [new Set(["241", "255", "256", "257", "258", "259"]), FRONTEND_SUBMIT_EVENTS]) {
+          for (const ev of (events || [])) {
+            const num = eventNameNum(ev.name);
+            if (!pass.has(num)) continue;
+            const kv = parseKvMessage(ev.message);
+            const sub = extractReason(kv, ["原因小类", "打回原因", "原因"]);
+            if (!sub) continue;
+            const label = REJECTION_REASON_MAP[sub] || sub;
+            return { code: sub, label: label, message: ev.message || "" };
+          }
+        }
+        return null;
+      }
+
+      function getStageInfo(name) {
+        if (!name) return null;
+        const t = name.trim();
+        const direct = t.split("-")[0].split(" ")[0];
+        if (EVENT_STAGE_MAP[direct]) return EVENT_STAGE_MAP[direct];
+        const m = t.match(/flow[_ ]?(\d+)/);
+        if (m && EVENT_STAGE_MAP[m[1]]) return EVENT_STAGE_MAP[m[1]];
+        const any = t.match(/\b(\d{3})\b/);
+        if (any && EVENT_STAGE_MAP[any[1]]) return EVENT_STAGE_MAP[any[1]];
+        return null;
+      }
+
+      function eventNameNum(name) {
+        if (!name) return "";
+        const t = name.trim();
+        const m = t.match(/flow[_ ]?(\d+)/);
+        if (m) return m[1];
+        return t.split("-")[0].split(" ")[0];
+      }
+
+      // 转换应用编号为显示名称
+      function getAppDisplayName(appId) {
+        if (!appId) return "-";
+        return APP_MAP[appId] || appId;
+      }
+
+      // 获取应用编号的颜色样式
+      function getAppColorStyle(appId) {
+        if (!appId) return { bg: "#f1f5f9", text: "#64748b", border: "#e2e8f0" };
+        return APP_COLOR_MAP[appId] || { bg: "#f1f5f9", text: "#64748b", border: "#e2e8f0" };
+      }
+
+      const state = {
+        apiKey: localStorage.getItem("tracehub_api_key") || "trace-qc-6f8d2b9e1a3c",
+        page: 1,
+        total: 0,
+        totalPages: 0,
+        items: [], // 当前页数据
+        selectedId: null,
+        eventCache: {}, // 缓存已加载的事件详情
+      };
+
+      async function apiFetch(path, opts) {
+        const headers = { "X-API-Key": state.apiKey, "Content-Type": "application/json" };
+        const resp = await fetch("./v1" + path, { ...opts, headers: { ...headers, ...(opts && opts.headers) } });
+        if (!resp.ok) throw new Error(resp.status + ": " + await resp.text().catch(() => ""));
+        return resp.json();
+      }
+
+      function buildParams() {
+        const params = new URLSearchParams();
+        const id = byId("filterId").value.trim();
+        const app = byId("filterApp").value.trim();
+        const start = byId("filterStart").value;
+        const end = byId("filterEnd").value;
+        const csReason = byId("filterCsReason").value;
+
+        if (id) params.set("session_id", id);
+        if (app) params.set("q", app);
+        if (start) params.set("start_ms", String(new Date(start).getTime()));
+        if (end) params.set("end_ms", String(new Date(end).getTime()));
+        if (csReason) params.set("cs_reason", csReason);
+        params.set("page", String(state.page));
+        params.set("page_size", String(PAGE_SIZE));
+
+        return params;
+      }
+
+      async function loadData() {
+        byId("pageLoading").classList.add("is-loading");
+        try {
+          const params = buildParams();
+          const data = await apiFetch("/analysis/grouped-events?" + params.toString());
+          
+          state.items = data.items || [];
+          state.total = data.total || 0;
+          state.totalPages = data.total_pages || 0;
+          // 如果当前页超过总页数，重置到第1页
+          if (state.page > state.totalPages && state.totalPages > 0) {
+            state.page = 1;
+            return loadData(); // 重新加载
+          }
+
+          renderTable();
+          renderPager();
+        } catch (e) {
+          toast("查询失败: " + e.message, "error");
+        } finally {
+          byId("pageLoading").classList.remove("is-loading");
+        }
+      }
+
+      // 格式化日期，显示相对时间
+      function fmtRelativeTime(ms) {
+        if (!ms) return "-";
+        const now = Date.now();
+        const diff = now - ms;
+        const minutes = Math.floor(diff / 60000);
+        const hours = Math.floor(diff / 3600000);
+        const days = Math.floor(diff / 86400000);
+        
+        if (minutes < 1) return "刚刚";
+        if (minutes < 60) return minutes + "分钟前";
+        if (hours < 24) return hours + "小时前";
+        if (days < 7) return days + "天前";
+        return fmtTs(ms).split(" ")[0]; // 只返回日期部分
+      }
+
+      // 表格组件渲染
+      function renderTable() {
+        const tbody = byId("tableBody");
+        const pageData = state.items;
+
+        if (!pageData.length) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="9">
+                <div class="empty-state">
+                  <div class="empty-state-icon">📭</div>
+                  <div class="empty-state-text">暂无数据</div>
+                </div>
+              </td>
+            </tr>`;
+          byId("totalBadge").textContent = "";
+          return;
+        }
+
+        byId("totalBadge").textContent = state.total + " 条事件";
+
+        let html = "";
+        for (let i = 0; i < pageData.length; i++) {
+          const g = pageData[i];
+          const idx = (state.page - 1) * PAGE_SIZE + i + 1;
+          // 判断是否存在 221 事件（处理已发送）
+          const hasSent = g.has_sent;
+          let statusText, statusBg, statusTextColor;
+          if (hasSent) {
+            statusText = "已发送";
+            statusBg = "#dcfce7";
+            statusTextColor = "#15803d";
+          } else {
+            statusText = "未发送";
+            statusBg = "#fef3c7";
+            statusTextColor = "#b45309";
+          }
+          const statusStyle = 'background:' + statusBg + ';color:' + statusTextColor + ';border:1px solid ' + (hasSent ? '#86efac' : '#fcd34d') + ';padding:4px 10px;border-radius:12px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:4px;';
+          // 转换应用编号为显示名称并生成带颜色的标签
+          const appBadges = (g.apps || []).map(app => {
+            const appName = getAppDisplayName(app);
+            const colors = getAppColorStyle(app);
+            const style = 'background:' + colors.bg + ';color:' + colors.text + ';border:1px solid ' + colors.border + ';';
+            return '<span class="app-badge" style="' + style + '" title="应用编号: ' + escHtml(app) + '">' + escHtml(appName) + '</span>';
+          }).join('');
+          const selected = g.id === state.selectedId ? " selected" : "";
+          const timeStr = fmtTs(g.latest_ts_ms);
+          const relativeTime = fmtRelativeTime(g.latest_ts_ms);
+          
+          html += '<tr data-id="' + escHtml(g.id) + '" class="' + selected + '">'
+            // 序号组件
+            + '<td><span class="row-number">' + idx + '</span></td>'
+            // 事件ID组件
+            + '<td>'
+            + '<div class="event-id-cell">'
+            + '<div class="event-id-icon">#' + (g.event_count || 1) + '</div>'
+            + '<span class="event-id-text" title="' + escHtml(g.id) + '">' + escHtml(g.id) + '</span>'
+            + '</div>'
+            + '</td>'
+            // 时间组件
+            + '<td>'
+            + '<div class="time-cell">'
+            + '<span class="time-main">' + timeStr.split(" ")[0] + '</span>'
+            + '<span class="time-sub">' + timeStr.split(" ")[1] + ' · ' + relativeTime + '</span>'
+            + '</div>'
+            + '</td>'
+            // 应用标签组件（带颜色）
+            + '<td><div class="app-badge-list">' + (appBadges || '<span class="app-badge">-</span>') + '</div></td>'
+            // 处理状态组件
+            + '<td><span style="' + statusStyle + '">' + statusText + '</span></td>'
+            // 客服修改原因
+            + '<td>' + (function() {
+              const info = g.rejection_info;
+              if (!info) return '<span style="color:var(--text-muted);font-size:12px;">-</span>';
+              return '<button class="reason-btn" onclick="event.stopPropagation();window.__showCsReviewEvents(\'' 
+                + escHtml(g.id).replace(/'/g, "\\'") + '\')" title="查看客服提交审核流详情">'
+                + escHtml(info.label) + '</button>';
+            })() + '</td>'
+            // 审核意见
+            + '<td>' + (function() {
+              const op = g.reviewer_opinion;
+              if (!op) return '<span style="color:var(--text-muted);font-size:12px;">-</span>';
+              return '<button class="reason-btn" style="background:linear-gradient(135deg,#dbeafe 0%,#e0e7ff 100%);color:#1e40af;border-color:#93c5fd;" onclick="event.stopPropagation();window.__showReviewerEvents(\''
+                + escHtml(g.id).replace(/'/g, "\\'") + '\')" title="查看审核相关事件详情">'
+                + escHtml(op.label) + '</button>';
+            })() + '</td>'
+            // 知识库score
+            + '<td>' + (function() {
+              const score = g.knowledge_max_score;
+              if (score === null || score === undefined) return '<span style="color:var(--text-muted);font-size:12px;">-</span>';
+              // 根据分数显示不同颜色
+              let bgColor, textColor, borderColor;
+              if (score >= 0.7) {
+                bgColor = 'linear-gradient(135deg,#dcfce7 0%,#bbf7d0 100%)';
+                textColor = '#15803d';
+                borderColor = '#86efac';
+              } else if (score >= 0.5) {
+                bgColor = 'linear-gradient(135deg,#fef9c3 0%,#fde047 100%)';
+                textColor = '#a16207';
+                borderColor = '#facc15';
+              } else {
+                bgColor = 'linear-gradient(135deg,#fee2e2 0%,#fecaca 100%)';
+                textColor = '#dc2626';
+                borderColor = '#fca5a5';
+              }
+              return '<button class="reason-btn" style="background:' + bgColor + ';color:' + textColor + ';border-color:' + borderColor + ';" onclick="event.stopPropagation();window.__showKnowledgeDetails(\''
+                + escHtml(g.id).replace(/'/g, "\\'") + '\')" title="查看知识检索详情">'
+                + score.toFixed(4) + '</button>';
+            })() + '</td>'
+            // 术语
+            + '<td>' + (function() {
+              const hasTerm = g.has_terminology;
+              if (hasTerm) {
+                return '<button class="reason-btn" style="background:linear-gradient(135deg,#f0fdf4 0%,#dcfce7 100%);color:#15803d;border-color:#86efac;" onclick="event.stopPropagation();window.__showTerminologyDetails(\''
+                  + escHtml(g.id).replace(/'/g, "\\'") + '\')" title="查看术语详情">有</button>';
+              }
+              return '<span style="color:var(--text-muted);font-size:12px;">无</span>';
+            })() + '</td>'
+            // 操作列 - 查看按钮
+            + '<td><button class="view-btn" onclick="event.stopPropagation();window.__showDetail(\'' + escHtml(g.id).replace(/'/g, "\\'") + '\')">查看</button></td>'
+            + '</tr>';
+        }
+        tbody.innerHTML = html;
+      }
+
+      // 分页跳转函数（必须在renderPager之前定义）
+      window.__goPage = function(p) {
+        const totalPages = state.totalPages || 1;
+        state.page = Math.max(1, Math.min(p, totalPages));
+        loadData(); // 切换页码时重新加载数据
+      };
+
+      function renderPager() {
+        const totalPages = state.totalPages || 1;
+        const info = byId("pagerInfo");
+        const controls = byId("pagerControls");
+
+        const start = (state.page - 1) * PAGE_SIZE + 1;
+        const end = Math.min(state.page * PAGE_SIZE, state.total);
+        info.textContent = state.total > 0
+          ? "第 " + start + "-" + end + " 条，共 " + state.total + " 条，第 " + state.page + "/" + totalPages + " 页"
+          : "暂无数据";
+
+        let html = "";
+        // 首页按钮
+        html += '<button class="nav-btn" ' + (state.page <= 1 ? 'disabled' : '') + ' onclick="window.__goPage(1)" title="首页">«</button>';
+        // 上一页按钮
+        html += '<button class="nav-btn" ' + (state.page <= 1 ? 'disabled' : '') + ' onclick="window.__goPage(' + (state.page - 1) + ')" title="上一页">‹</button>';
+
+        // 页码按钮
+        let pStart = Math.max(1, state.page - 2);
+        let pEnd = Math.min(totalPages, state.page + 2);
+        if (pStart > 1) {
+          html += '<button onclick="window.__goPage(1)">1</button>';
+          if (pStart > 2) html += '<button disabled>...</button>';
+        }
+        for (let p = pStart; p <= pEnd; p++) {
+          html += '<button class="' + (p === state.page ? "active" : "") + '" onclick="window.__goPage(' + p + ')">' + p + '</button>';
+        }
+        if (pEnd < totalPages) {
+          if (pEnd < totalPages - 1) html += '<button disabled>...</button>';
+          html += '<button onclick="window.__goPage(' + totalPages + ')">' + totalPages + '</button>';
+        }
+
+        // 下一页按钮
+        html += '<button class="nav-btn" ' + (state.page >= totalPages ? 'disabled' : '') + ' onclick="window.__goPage(' + (state.page + 1) + ')" title="下一页">›</button>';
+        // 末页按钮
+        html += '<button class="nav-btn" ' + (state.page >= totalPages ? 'disabled' : '') + ' onclick="window.__goPage(' + totalPages + ')" title="末页">»</button>';
+
+        // 页码跳转
+        html += '<span class="page-jump">跳至 <input id="pageJumpInput" type="number" min="1" max="' + totalPages + '" placeholder="' + state.page + '" /> 页</span>';
+
+        controls.innerHTML = html;
+
+        const jumpInput = byId("pageJumpInput");
+        if (jumpInput) {
+          jumpInput.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+              const p = parseInt(jumpInput.value, 10);
+              if (p >= 1 && p <= totalPages) window.__goPage(p);
+            }
+          });
+        }
+      }
+
+      async function showDetail(id) {
+        const g = state.items.find(item => item.id === id);
+        if (!g) return;
+
+        state.selectedId = id;
+        renderTable();
+
+        byId("detailOverlay").classList.add("show");
+
+        if (state.eventCache[id]) {
+          renderDetailContent(g, state.eventCache[id]);
+          return;
+        }
+
+        byId("detailContent").innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted);"><div class="spinner"></div><p style="margin-top:12px;">加载中...</p></div>';
+
+        try {
+          const events = await apiFetch("/analysis/session-events/" + encodeURIComponent(id));
+          state.eventCache[id] = events;
+          renderDetailContent(g, events);
+        } catch (e) {
+          byId("detailContent").innerHTML = '<div style="text-align:center;padding:40px;color:#dc2626;">加载失败: ' + escHtml(e.message) + '</div>';
+        }
+      }
+
+      function renderDetailContent(g, events) {
+        const appStr = (g.apps || []).join(", ") || "-";
+        let stagesHtml = "";
+        const grouped = {};
+        for (const ev of (events || [])) {
+          const info = getStageInfo(ev.name);
+          const key = info ? info.stage : "其他事件";
+          if (!grouped[key]) grouped[key] = [];
+          grouped[key].push({ ev, info });
+        }
+
+        const stageOrder = [
+          "入站消息流",
+          "出站发送(worker)",
+          "翻译任务(worker)",
+          "前端提交事件(admin)",
+          "审核流(admin)",
+          "操作事件(admin)",
+          "客服提交审核流(admin)",
+          "附件上传(admin)",
+          "Dify翻译(admin)",
+        ];
+        const orderedKeys = [...new Set([...stageOrder, ...Object.keys(grouped)])];
+
+        for (const stageName of orderedKeys) {
+          const items = grouped[stageName];
+          if (!items || !items.length) continue;
+          stagesHtml += '<div style="margin-bottom:10px;">'
+            + '<h4 style="margin:0 0 6px;font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.3px;">'
+            + escHtml(stageName) + ' (' + items.length + ')'
+            + '</h4>';
+          for (const { ev, info } of items) {
+            const dotColor = (info && info.stage === "出站发送(worker)") ? "#f59e0b" : "#3b82f6";
+            stagesHtml += '<div class="stage-item">'
+              + '<div class="stage-dot" style="background:' + dotColor + '"></div>'
+              + '<div style="flex:1;min-width:0;">'
+              + '<div class="stage-name">' + escHtml(ev.name || "未知阶段")
+              + (info ? ' <span style="font-size:11px;color:var(--text-muted);font-weight:400;">(' + escHtml(info.label) + ')</span>' : '')
+              + (info ? ' <span style="font-size:10px;background:#e8f0ff;color:#1f4ea5;padding:1px 6px;border-radius:6px;margin-left:6px;">' + escHtml(info.source) + '</span>' : '')
+              + '</div>'
+              + (ev.message ? '<div class="stage-msg">' + escHtml(ev.message) + '</div>' : '')
+              + '</div>'
+              + '<div class="stage-time">' + fmtTs(ev.ts_ms) + '</div>'
+              + '</div>';
+          }
+          stagesHtml += '</div>';
+        }
+
+        byId("detailContent").innerHTML = ''
+          + '<h3>事件详情</h3>'
+          + '<div class="detail-field-grid">'
+          + '<div class="detail-field"><div class="df-label">事件ID</div><div class="df-value">' + escHtml(g.id) + '</div></div>'
+          + '<div class="detail-field"><div class="df-label">应用编号</div><div class="df-value">' + escHtml(appStr) + '</div></div>'
+          + '<div class="detail-field"><div class="df-label">最早时间</div><div class="df-value">' + fmtTs(g.earliest_ts_ms) + '</div></div>'
+          + '<div class="detail-field"><div class="df-label">最新时间</div><div class="df-value">' + fmtTs(g.latest_ts_ms) + '</div></div>'
+          + '<div class="detail-field"><div class="df-label">阶段数</div><div class="df-value">' + (events || []).length + '</div></div>'
+          + '</div>'
+          + '<div class="stage-list"><h4>事件阶段 (' + (events || []).length + ')</h4>' + stagesHtml + '</div>';
+      }
+
+      window.closeDetail = function() {
+        byId("detailOverlay").classList.remove("show");
+        state.selectedId = null;
+        renderTable();
+      };
+
+      byId("detailOverlay").addEventListener("click", (e) => {
+        if (e.target === byId("detailOverlay")) window.closeDetail();
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          if (byId("reasonPopupOverlay").classList.contains("show")) {
+            window.closeReasonPopup();
+          } else {
+            window.closeDetail();
+          }
+        }
+      });
+
+      window.__showReasonMsg = function(msg) {
+        let text = msg;
+        try {
+          const j = JSON.parse(msg);
+          if (j && typeof j === "object") text = JSON.stringify(j, null, 2);
+        } catch (e) { /* plain text */ }
+        byId("reasonPopupContent").textContent = text;
+        byId("reasonPopupOverlay").classList.add("show");
+      };
+
+      window.closeReasonPopup = function() {
+        byId("reasonPopupOverlay").classList.remove("show");
+      };
+
+      window.__showDetail = function(id) {
+        showDetail(id);
+      };
+
+      window.__showDetailMsg = function(msg, title) {
+        let text = msg;
+        try {
+          const j = JSON.parse(msg);
+          if (j && typeof j === "object") text = JSON.stringify(j, null, 2);
+        } catch (e) { /* plain text */ }
+        byId("detailContent").innerHTML = ''
+          + '<h3>' + escHtml(title || '详情') + '</h3>'
+          + '<pre style="white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.6;background:#f8fafc;padding:16px;border-radius:8px;border:1px solid #e2e8f0;max-height:70vh;overflow:auto;">' + escHtml(text) + '</pre>';
+        byId("detailOverlay").classList.add("show");
+      };
+
+      window.__showCsReviewEvents = async function(id) {
+        byId("detailOverlay").classList.add("show");
+        byId("detailContent").innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted);"><div class="spinner"></div><p style="margin-top:12px;">加载中...</p></div>';
+
+        try {
+          let events = state.eventCache[id];
+          if (!events) {
+            events = await apiFetch("/analysis/session-events/" + encodeURIComponent(id));
+            state.eventCache[id] = events;
+          }
+
+          // 筛选客服提交审核流(admin)事件
+          const csReviewEvents = (events || []).filter(ev => {
+            const info = getStageInfo(ev.name);
+            return info && info.stage === "客服提交审核流(admin)";
+          });
+
+          if (csReviewEvents.length === 0) {
+            byId("detailContent").innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted);">暂无客服提交审核流事件</div>';
+            return;
+          }
+
+          // 渲染客服提交审核流事件列表
+          let html = '<h3>客服提交审核流事件 (' + csReviewEvents.length + ')</h3>'
+            + '<div class="stage-list">';
+
+          for (const ev of csReviewEvents) {
+            const info = getStageInfo(ev.name);
+            html += '<div class="stage-item">'
+              + '<div class="stage-dot" style="background:#8b5cf6"></div>'
+              + '<div style="flex:1;min-width:0;">'
+              + '<div class="stage-name">' + escHtml(ev.name || "未知阶段")
+              + (info ? ' <span style="font-size:11px;color:var(--text-muted);font-weight:400;">(' + escHtml(info.label) + ')</span>' : '')
+              + '</div>'
+              + (ev.message ? '<div class="stage-msg">' + escHtml(ev.message) + '</div>' : '')
+              + '</div>'
+              + '<div class="stage-time">' + fmtTs(ev.ts_ms) + '</div>'
+              + '</div>';
+          }
+
+          html += '</div>';
+          byId("detailContent").innerHTML = html;
+        } catch (e) {
+          byId("detailContent").innerHTML = '<div style="text-align:center;padding:40px;color:#dc2626;">加载失败: ' + escHtml(e.message) + '</div>';
+        }
+      };
+
+      window.__showReviewerEvents = async function(id) {
+        byId("detailOverlay").classList.add("show");
+        byId("detailContent").innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted);"><div class="spinner"></div><p style="margin-top:12px;">加载中...</p></div>';
+
+        try {
+          let events = state.eventCache[id];
+          if (!events) {
+            events = await apiFetch("/analysis/session-events/" + encodeURIComponent(id));
+            state.eventCache[id] = events;
+          }
+
+          // 筛选指定事件：flow_254 (前端提交事件-运营提交审核结果)、flow_241 (操作事件-审核最终提交详情)、flow_310 (审核发送)
+          const reviewerEvents = (events || []).filter(ev => {
+            const name = ev.name || "";
+            return name.includes("254") || name.includes("241") || name.includes("310");
+          });
+
+          if (reviewerEvents.length === 0) {
+            byId("detailContent").innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted);">暂无审核相关事件</div>';
+            return;
+          }
+
+          // 渲染审核相关事件列表
+          let html = '<h3>审核相关事件 (' + reviewerEvents.length + ')</h3>'
+            + '<div class="stage-list">';
+
+          for (const ev of reviewerEvents) {
+            const info = getStageInfo(ev.name);
+            html += '<div class="stage-item">'
+              + '<div class="stage-dot" style="background:#3b82f6"></div>'
+              + '<div style="flex:1;min-width:0;">'
+              + '<div class="stage-name">' + escHtml(ev.name || "未知阶段")
+              + (info ? ' <span style="font-size:11px;color:var(--text-muted);font-weight:400;">(' + escHtml(info.label) + ')</span>' : '')
+              + '</div>'
+              + (ev.message ? '<div class="stage-msg">' + escHtml(ev.message) + '</div>' : '')
+              + '</div>'
+              + '<div class="stage-time">' + fmtTs(ev.ts_ms) + '</div>'
+              + '</div>';
+          }
+
+          html += '</div>';
+          byId("detailContent").innerHTML = html;
+        } catch (e) {
+          byId("detailContent").innerHTML = '<div style="text-align:center;padding:40px;color:#dc2626;">加载失败: ' + escHtml(e.message) + '</div>';
+        }
+      };
+
+      // 对比弹框状态
+      let compareModalState = { open: false, pairs: [], currentIndex: 0 };
+
+      window.__showCompareModal = function(index) {
+        const pair = compareModalState.pairs[index];
+        if (!pair) return;
+
+        const modal = byId("compareModal");
+        const content = byId("compareModalContent");
+
+        // 构建对比内容 - 三列布局
+        let html = '<div style="display:flex;gap:16px;height:100%;">';
+
+        // 第一列：AI建议原文(中文)
+        html += '<div style="flex:1;display:flex;flex-direction:column;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">';
+        html += '<div style="background:linear-gradient(135deg,#fef3c7 0%,#fde68a 100%);padding:12px 16px;font-weight:600;color:#92400e;font-size:14px;">AI建议原文(中文)</div>';
+        html += '<div style="flex:1;padding:12px;overflow:auto;background:#fafafa;">';
+        html += '<div style="color:#4b5563;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-word;">' + escHtml(pair.aiSuggestion || '-') + '</div>';
+        html += '</div></div>';
+
+        // 第二列：客服提交中文
+        html += '<div style="flex:1;display:flex;flex-direction:column;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">';
+        html += '<div style="background:linear-gradient(135deg,#fef3c7 0%,#fde68a 100%);padding:12px 16px;font-weight:600;color:#92400e;font-size:14px;">客服提交中文</div>';
+        html += '<div style="flex:1;padding:12px;overflow:auto;background:#fafafa;">';
+        html += '<div style="color:#4b5563;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-word;">' + escHtml(pair.csSubmit || '-') + '</div>';
+        html += '</div></div>';
+
+        // 第三列：审核操作内容（只包含241中除AI建议和客服提交外的内容）
+        html += '<div style="flex:1;display:flex;flex-direction:column;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">';
+        html += '<div style="background:linear-gradient(135deg,#dbeafe 0%,#bfdbfe 100%);padding:12px 16px;font-weight:600;color:#1e40af;font-size:14px;">审核操作内容</div>';
+        html += '<div style="flex:1;padding:12px;overflow:auto;background:#fafafa;">';
+
+        // 展示审核特有的字段
+        const reviewFields = [
+          { key: '审核发送给用户的客诉的回复的内容', label: '审核发送内容' },
+          { key: '审核原因', label: '审核原因' },
+          { key: '审核备注', label: '审核备注' },
+          { key: '操作人', label: '操作人' },
+          { key: '操作动作', label: '操作动作' },
+          { key: '操作角色', label: '操作角色' },
+          { key: '送审序号', label: '送审序号' }
+        ];
+
+        for (const field of reviewFields) {
+          const value = pair.reviewData[field.key];
+          if (value && String(value).trim()) {
+            html += '<div style="margin-bottom:12px;">';
+            html += '<div style="font-weight:600;color:#374151;font-size:11px;margin-bottom:4px;">' + escHtml(field.label) + '</div>';
+            html += '<div style="color:#4b5563;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;">' + escHtml(String(value)) + '</div>';
+            html += '</div>';
+          }
+        }
+
+        html += '</div></div>';
+        html += '</div>';
+
+        content.innerHTML = html;
+        modal.classList.add("show");
+      };
+
+      window.__closeCompareModal = function() {
+        byId("compareModal").classList.remove("show");
+      };
+
+      window.__showKnowledgeDetails = async function(id) {
+        byId("detailOverlay").classList.add("show");
+        byId("detailContent").innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted);"><div class="spinner"></div><p style="margin-top:12px;">加载中...</p></div>';
+
+        try {
+          // 同时获取知识检索详情和会话事件
+          const [details, events] = await Promise.all([
+            apiFetch("/analysis/knowledge-details/" + encodeURIComponent(id)),
+            apiFetch("/analysis/session-events/" + encodeURIComponent(id))
+          ]);
+
+          // 收集所有235和241事件，按时间排序
+          const workflowEvents = [];
+          if (events && events.length > 0) {
+            for (const e of events) {
+              if (e.name && e.name.includes('235')) {
+                workflowEvents.push({ type: '235', event: e, ts_ms: e.ts_ms });
+              } else if (e.name && e.name.includes('241')) {
+                workflowEvents.push({ type: '241', event: e, ts_ms: e.ts_ms });
+              }
+            }
+          }
+
+          // 从flow_414中提取AI建议（查找name以"回复-日翻中"或"回复-英翻中"结尾的节点的outputs.text）
+          function extractAiSuggestionFrom414(events) {
+            for (const e of events) {
+              if (!e.name || !e.name.includes('414')) continue;
+              const msg = e.message || '';
+              try {
+                const data = JSON.parse(msg);
+                const nodes = data.nodes || [];
+                for (const node of nodes) {
+                  const name = node.name || '';
+                  if (name.endsWith('回复-日翻中') || name.endsWith('回复-英翻中')) {
+                    const outputs = node.outputs || {};
+                    const text = outputs.text;
+                    if (text && typeof text === 'string') {
+                      return text.trim();
+                    }
+                  }
+                }
+              } catch (e) {}
+            }
+            return '';
+          }
+          const aiSuggestion = extractAiSuggestionFrom414(events);
+
+          // 按时间排序
+          workflowEvents.sort((a, b) => a.ts_ms - b.ts_ms);
+
+          // 构建对比数据（235-241配对）
+          const comparePairs = [];
+          for (let i = 0; i < workflowEvents.length - 1; i++) {
+            if (workflowEvents[i].type === '235' && workflowEvents[i+1].type === '241') {
+              const e235 = workflowEvents[i].event;
+              const e241 = workflowEvents[i+1].event;
+              let data235 = {}, data241 = {};
+              try {
+                data235 = JSON.parse(e235.message || '{}');
+              } catch (e) {}
+              try {
+                data241 = JSON.parse(e241.message || '{}');
+              } catch (e) {}
+
+              comparePairs.push({
+                index: comparePairs.length,
+                aiSuggestion: aiSuggestion || '',
+                csSubmit: data235['客服提交中文'] || data241['客服提交中文'] || '',
+                reviewData: data241
+              });
+            }
+          }
+          compareModalState.pairs = comparePairs;
+
+          let html = '<h3>知识检索详情</h3>';
+
+          // 顶部对比按钮区域
+          if (comparePairs.length > 0) {
+            html += '<div style="margin-bottom:20px;padding:16px;background:linear-gradient(135deg,#f0fdf4 0%,#dcfce7 100%);border-radius:8px;border:1px solid #86efac;">';
+            html += '<div style="font-weight:600;color:#166534;font-size:14px;margin-bottom:12px;">🔍 对比查看（235-241配对）</div>';
+            html += '<div style="display:flex;flex-wrap:wrap;gap:8px;">';
+            for (let i = 0; i < comparePairs.length; i++) {
+              const btnText = i === 0 ? '对比一' : i === 1 ? '对比二' : i === 2 ? '对比三' : `对比${i + 1}`;
+              html += '<button onclick="window.__showCompareModal(' + i + ')" style="background:linear-gradient(135deg,#22c55e 0%,#16a34a 100%);color:#fff;border:none;padding:8px 16px;border-radius:6px;font-size:13px;cursor:pointer;font-weight:500;box-shadow:0 2px 4px rgba(34,197,94,0.3);">' + btnText + '</button>';
+            }
+            html += '</div></div>';
+          }
+
+          // 展示所有235和241事件（按时间顺序，可折叠，默认折叠）
+          let eventCounter = 0;
+          for (const wf of workflowEvents) {
+            eventCounter++;
+            const is235 = wf.type === '235';
+            const eventNum = is235 ? '235' : '241';
+            const title = is235 ? '客服审核AI建议 (flow_235)' : '审核最终提交详情 (flow_241)';
+            const headerBg = is235 ? 'linear-gradient(135deg,#fef3c7 0%,#fde68a 100%)' : 'linear-gradient(135deg,#dbeafe 0%,#bfdbfe 100%)';
+            const headerColor = is235 ? '#92400e' : '#1e40af';
+
+            let msgData = {};
+            try {
+              msgData = JSON.parse(wf.event.message || '{}');
+            } catch (e) {
+              msgData = { raw: wf.event.message };
+            }
+
+            const sectionId = 'wf_' + id.replace(/[^a-zA-Z0-9]/g, '_') + '_' + eventCounter;
+
+            html += '<div style="margin-bottom:16px;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">';
+            // 可点击的标题栏
+            html += '<div onclick="var content=document.getElementById(\'' + sectionId + '\');var arrow=this.querySelector(\'.arrow\');if(content.style.display===\'none\'){content.style.display=\'block\';arrow.textContent=\'▼\';}else{content.style.display=\'none\';arrow.textContent=\'▶\';}" style="background:' + headerBg + ';padding:12px 16px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;">';
+            html += '<div style="font-weight:600;color:' + headerColor + ';font-size:14px;">' + title + ' <span style="font-size:12px;font-weight:400;opacity:0.8;">(' + new Date(wf.ts_ms).toLocaleString() + ')</span></div>';
+            html += '<span class="arrow" style="color:' + headerColor + ';font-size:12px;">▶</span>';
+            html += '</div>';
+
+            // 内容区域（默认折叠）
+            html += '<div id="' + sectionId + '" style="display:none;padding:12px 16px;">';
+
+            if (is235) {
+              // 235字段
+              const fields = [
+                { key: 'AI建议原文(中文)', label: 'AI建议原文(中文)' },
+                { key: 'AI建议原文(日文)', label: 'AI建议原文(日文)' },
+                { key: '客服提交中文', label: '客服提交中文' },
+                { key: '审核原因', label: '审核原因' },
+                { key: '审核备注', label: '审核备注' },
+                { key: '操作动作', label: '操作动作' },
+                { key: '操作人', label: '操作人' }
+              ];
+
+              for (const field of fields) {
+                const value = msgData[field.key];
+                if (value && String(value).trim()) {
+                  html += '<div style="margin-bottom:12px;">';
+                  html += '<div style="font-weight:600;color:#374151;font-size:12px;margin-bottom:4px;">' + escHtml(field.label) + '</div>';
+                  html += '<div style="color:#4b5563;font-size:12px;line-height:1.6;background:#f9fafb;padding:8px 12px;border-radius:4px;white-space:pre-wrap;word-break:break-word;">' + escHtml(String(value)) + '</div>';
+                  html += '</div>';
+                }
+              }
+            } else {
+              // 241字段
+              const fields = [
+                { key: '审核发送给用户的客诉的回复的内容', label: '审核发送给用户的客诉的回复的内容' },
+                { key: '审核原因', label: '审核原因' },
+                { key: '审核备注', label: '审核备注' },
+                { key: '审核阶段', label: '审核阶段' },
+                { key: '客服提交中文', label: '客服提交中文' },
+                { key: '客服提交日文', label: '客服提交日文' },
+                { key: '操作人', label: '操作人' },
+                { key: '操作动作', label: '操作动作' },
+                { key: '操作角色', label: '操作角色' },
+                { key: '送审序号', label: '送审序号' }
+              ];
+
+              for (const field of fields) {
+                const value = msgData[field.key];
+                if (value && String(value).trim()) {
+                  html += '<div style="margin-bottom:12px;">';
+                  html += '<div style="font-weight:600;color:#374151;font-size:12px;margin-bottom:4px;">' + escHtml(field.label) + '</div>';
+                  html += '<div style="color:#4b5563;font-size:12px;line-height:1.6;background:#f9fafb;padding:8px 12px;border-radius:4px;white-space:pre-wrap;word-break:break-word;">' + escHtml(String(value)) + '</div>';
+                  html += '</div>';
+                }
+              }
+            }
+
+            html += '</div></div>';
+          }
+
+          // 知识检索节点（也改为可折叠，默认折叠）
+          if (details && details.length > 0) {
+            html += '<div style="margin-top:24px;">';
+            html += '<div style="font-weight:600;color:#374151;font-size:14px;margin-bottom:12px;">知识检索结果</div>';
+
+            for (let nodeIdx = 0; nodeIdx < details.length; nodeIdx++) {
+              const node = details[nodeIdx];
+              const nodeSectionId = 'kn_' + id.replace(/[^a-zA-Z0-9]/g, '_') + '_' + nodeIdx;
+
+              html += '<div style="margin-bottom:16px;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">';
+              html += '<div onclick="var content=document.getElementById(\'' + nodeSectionId + '\');var arrow=this.querySelector(\'.arrow\');if(content.style.display===\'none\'){content.style.display=\'block\';arrow.textContent=\'▼\';}else{content.style.display=\'none\';arrow.textContent=\'▶\';}" style="background:linear-gradient(135deg,#f0f9ff 0%,#e0f2fe 100%);padding:12px 16px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;">';
+              html += '<div style="font-weight:600;color:#0369a1;font-size:14px;">' + escHtml(node.node_name) + '</div>';
+              html += '<span class="arrow" style="color:#0369a1;font-size:12px;">▶</span>';
+              html += '</div>';
+
+              html += '<div id="' + nodeSectionId + '" style="display:none;">';
+
+              if (node.items && node.items.length > 0) {
+                html += '<div style="padding:12px 16px;">';
+                for (let i = 0; i < node.items.length; i++) {
+                  const item = node.items[i];
+                  const score = item.score;
+                  let scoreColor = '#6b7280';
+                  if (score !== null && score !== undefined) {
+                    if (score >= 0.7) scoreColor = '#16a34a';
+                    else if (score >= 0.5) scoreColor = '#ca8a04';
+                    else scoreColor = '#dc2626';
+                  }
+
+                  html += '<div style="padding:12px;border:1px solid #e2e8f0;border-radius:6px;margin-bottom:12px;background:#fafafa;">';
+                  html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">';
+                  html += '<span style="font-size:12px;color:#64748b;font-weight:500;">结果 #' + (i + 1) + '</span>';
+                  if (score !== null && score !== undefined) {
+                    html += '<span style="font-weight:600;color:' + scoreColor + ';font-size:14px;">Score: ' + score.toFixed(4) + '</span>';
+                  } else {
+                    html += '<span style="color:#9ca3af;font-size:12px;">无分数</span>';
+                  }
+                  html += '</div>';
+
+                  if (item.title) {
+                    html += '<div style="font-weight:600;color:#374151;font-size:13px;margin-bottom:6px;">' + escHtml(item.title) + '</div>';
+                  }
+                  if (item.summary) {
+                    html += '<div style="color:#4b5563;font-size:12px;margin-bottom:6px;line-height:1.5;">' + escHtml(item.summary) + '</div>';
+                  }
+                  if (item.content) {
+                    html += '<div style="margin-top:8px;">';
+                    html += '<button onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display===\'none\'?\'block\':\'none\';this.textContent=this.nextElementSibling.style.display===\'none\'?\'展开内容 ▼\':\'收起内容 ▲\'" style="background:#e0f2fe;color:#0369a1;border:none;padding:4px 12px;border-radius:4px;font-size:12px;cursor:pointer;">展开内容 ▼</button>';
+                    html += '<div style="display:none;margin-top:8px;padding:10px;background:#f1f5f9;border-radius:4px;font-size:12px;color:#334155;max-height:300px;overflow:auto;white-space:pre-wrap;word-break:break-word;">' + escHtml(item.content.substring(0, 2000)) + (item.content.length > 2000 ? '...' : '') + '</div>';
+                    html += '</div>';
+                  }
+                  html += '</div>';
+                }
+                html += '</div>';
+              } else {
+                html += '<div style="padding:16px;color:#9ca3af;font-size:13px;">无检索结果</div>';
+              }
+
+              html += '</div></div>';
+            }
+            html += '</div>';
+          }
+
+          if (workflowEvents.length === 0 && (!details || details.length === 0)) {
+            byId("detailContent").innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted);">暂无知识检索数据</div>';
+            return;
+          }
+
+          byId("detailContent").innerHTML = html;
+        } catch (e) {
+          byId("detailContent").innerHTML = '<div style="text-align:center;padding:40px;color:#dc2626;">加载失败: ' + escHtml(e.message) + '</div>';
+        }
+      };
+
+      window.__showTerminologyDetails = async function(id) {
+        byId("detailOverlay").classList.add("show");
+        byId("detailContent").innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted);"><div class="spinner"></div><p style="margin-top:12px;">加载中...</p></div>';
+
+        try {
+          const details = await apiFetch("/analysis/terminology-details/" + encodeURIComponent(id));
+
+          if (!details || details.length === 0) {
+            byId("detailContent").innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted);">暂无术语数据</div>';
+            return;
+          }
+
+          let html = '<h3>术语详情</h3>';
+
+          for (let nodeIdx = 0; nodeIdx < details.length; nodeIdx++) {
+            const node = details[nodeIdx];
+            const pairs = node.pairs || [];
+
+            html += '<div style="margin-bottom:20px;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">';
+            html += '<div style="background:linear-gradient(135deg,#ede9fe 0%,#ddd6fe 100%);padding:12px 16px;font-weight:600;color:#5b21b6;font-size:14px;">' + escHtml(node.node_name) + '</div>';
+
+            if (pairs.length > 0) {
+              html += '<div style="padding:12px 16px;">';
+
+              // 表头
+              html += '<div style="display:flex;background:#f1f5f9;border-radius:6px 6px 0 0;padding:10px 16px;font-weight:600;font-size:13px;color:#475569;">';
+              html += '<div style="flex:1;">外文</div>';
+              html += '<div style="flex:1;">中文</div>';
+              html += '</div>';
+
+              for (let i = 0; i < pairs.length; i++) {
+                const pair = pairs[i];
+                const bg = i % 2 === 0 ? '#ffffff' : '#f8fafc';
+                html += '<div style="display:flex;background:' + bg + ';padding:10px 16px;font-size:13px;border-bottom:1px solid #e2e8f0;">';
+                html += '<div style="flex:1;color:#334155;">' + escHtml(pair.foreign || '-') + '</div>';
+                html += '<div style="flex:1;color:#334155;">' + escHtml(pair.chinese || '-') + '</div>';
+                html += '</div>';
+              }
+
+              html += '</div>';
+            } else {
+              html += '<div style="padding:16px;color:#9ca3af;font-size:13px;">无术语条目</div>';
+            }
+
+            html += '</div>';
+          }
+
+          byId("detailContent").innerHTML = html;
+        } catch (e) {
+          byId("detailContent").innerHTML = '<div style="text-align:center;padding:40px;color:#dc2626;">加载失败: ' + escHtml(e.message) + '</div>';
+        }
+      };
+
+      byId("saveKey").addEventListener("click", () => {
+        const key = byId("apiKey").value.trim();
+        if (!key) return;
+        state.apiKey = key;
+        localStorage.setItem("tracehub_api_key", key);
+        toast("API Key 已保存", "success");
+        loadData();
+      });
+
+      byId("searchBtn").addEventListener("click", () => {
+        state.page = 1; // 搜索时重置到第1页
+        loadData();
+      });
+      
+      byId("resetBtn").addEventListener("click", () => {
+        byId("filterId").value = "";
+        byId("filterApp").value = "";
+        byId("filterStart").value = "";
+        byId("filterEnd").value = "";
+        byId("filterCsReason").value = "";
+        state.page = 1;
+        loadData();
+      });
+
+      byId("exportBtn").addEventListener("click", async () => {
+        const loading = byId("pageLoading");
+        loading.classList.add("is-loading");
+        try {
+          const sessionId = byId("filterId").value.trim();
+          const app = byId("filterApp").value.trim();
+          const startRaw = byId("filterStart").value;
+          const endRaw = byId("filterEnd").value;
+
+          const params = new URLSearchParams();
+          if (sessionId) params.set("session_id", sessionId);
+          if (app) params.set("q", app);
+          if (startRaw) params.set("start_ms", String(new Date(startRaw).getTime()));
+          if (endRaw) params.set("end_ms", String(new Date(endRaw).getTime()));
+
+          const resp = await fetch("./v1/analysis/export?" + params.toString(), {
+            headers: { "X-API-Key": state.apiKey }
+          });
+          if (!resp.ok) {
+            const errText = await resp.text();
+            throw new Error(errText || "导出失败");
+          }
+          const blob = await resp.blob();
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          const cd = resp.headers.get("content-disposition") || "";
+          const m = cd.match(/filename\*=UTF-8''(.+)/);
+          a.download = m ? m[1] : "客诉分析报告.xlsx";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        } catch (e) {
+          alert("导出失败: " + (e.message || "未知错误"));
+        } finally {
+          loading.classList.remove("is-loading");
+        }
+      });
+
+      byId("filterId").addEventListener("keydown", (e) => { 
+        if (e.key === "Enter") {
+          state.page = 1;
+          loadData(); 
+        }
+      });
+      byId("filterApp").addEventListener("keydown", (e) => { 
+        if (e.key === "Enter") {
+          state.page = 1;
+          loadData(); 
+        }
+      });
+
+      const savedKey = localStorage.getItem("tracehub_api_key");
+      if (savedKey) {
+        byId("apiKey").value = savedKey;
+        state.apiKey = savedKey;
+      }
+
+      loadData();
+    })();
+    </script>
+  </body>
+</html>

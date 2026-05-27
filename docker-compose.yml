@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  tracehub:
+    build: .
+    container_name: tracehub
+    ports:
+      - "8004:8000"
+    volumes:
+      - ./data:/app/data
+      - ./server:/app/server
+    env_file:
+      - .env
+    environment:
+      - TRACE_DB_PATH=/app/data/tracehub.db
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
